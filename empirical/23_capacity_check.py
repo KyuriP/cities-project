@@ -22,7 +22,7 @@ from struck import predictions, capacity_piecewise
 
 SIG_POP, SIG_SHARE = 0.005, 0.03
 PANEL = json.load(open(OUT / "events.json"))
-KAPPA = PANEL["models"]["B_tolerated_occupancy"]["kappa"]
+KAPPA = PANEL["models"]["B_occupancy_threshold"]["kappa"]
 EV = {e["name"]: e for e in pickle.load(open(OUT / "events_inputs.pkl", "rb"))}
 for e in EV.values():
     e["K"] = (lambda kt, kv: (lambda s: np.interp(s, kt, kv)))(e["Kt"], e["Kv"])

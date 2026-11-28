@@ -1,8 +1,8 @@
 /* Hazard geography of each struck county, computed in a web browser (used by 17_hazard_geography.py).
  *
  * The FEMA flood map (Esri Living Atlas copy of the National Flood Hazard Layer), NOAA's storm-surge hazard tiles and
- * the terrain tiles are served to browsers but not to the analysis workspace, so this step runs in a browser
- * console (any page on https://tigerweb.geo.census.gov, so the block queries are same-origin):
+ * the terrain tiles can be read from a web page but not from a script, so this step runs in a browser console
+ * (any page on https://tigerweb.geo.census.gov, so the block queries are same-origin):
  *   1. paste this file;  2. await H.runAll();  3. copy(JSON.stringify(H.results)) and save as data/hazard_geography_raw.json
  * For each county it takes every 2010 Census block (TIGERweb, internal point and 2010 housing units) and records
  * whether the block's internal point lies in

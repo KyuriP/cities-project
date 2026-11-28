@@ -108,7 +108,7 @@ def event_data(name, fips, t0, vint):
     pop_rel = np.array([pop[y] / np.polyval(kp, y) for y in post])
     hu_rel = np.array([hu[y] / np.polyval(kh, y) for y in post])
     # IRS filing years: year y covers ~April y to April y+1; event year = the filing year containing landfall
-    fy = ey  # e.g. 2005 -> '0506'
+    fy = ey  # 2005 becomes "0506"
     o_base = np.mean([tot("out", fy - 2), tot("out", fy - 1)])
     i_base = np.mean([tot("in", fy - 2), tot("in", fy - 1)])
     e1, e2 = tot("out", fy) - o_base, tot("out", fy + 1) - o_base
@@ -398,7 +398,7 @@ res = dict(
     events=rows,
     models={
         nm: dict(chi2=m["chi2"], k=int(m["k"]), n=int(m["n"]), aic=m["chi2"] + 2 * m["k"], kappa=float(m["kappa"]))
-        for nm, m in (("A_housing_only", A), ("B_tolerated_occupancy", B), ("C_pooled", Cp))
+        for nm, m in (("A_housing_only", A), ("B_occupancy_threshold", B), ("C_pooled", Cp))
     },
     pooled_rates=dict(S_s=float(Cp["S"][0]), lam=float(Cp["L"][0]), kappa=float(Cp["kappa"])),
     leave_one_out=lofo,

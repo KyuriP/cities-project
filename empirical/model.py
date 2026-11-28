@@ -100,7 +100,7 @@ def simulate(net, W, d0, dinf, rho_s, rho_h, T=4.0, t_eval=None, r=None, K0=None
 
     If kappa is None, people return only through the ordinary occupancy gradient (the in-weights of the struck city).
     If kappa is given, we track displaced residents separately: D_j is the number of people from the struck city now
-    living in j. They return at rate kappa * (1 - phi_s)_+, i.e. only when the struck city has room, and settle for
+    living in j. They return at rate kappa * (1 - phi_s)_+, so only when the struck city has room, and settle for
     good at rate lam. The in-weights of the struck city are then not used.
     """
     K0 = net.K0 if K0 is None else np.asarray(K0, float)

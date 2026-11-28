@@ -774,7 +774,7 @@
    "aic": 2277.22547581708,
    "kappa": 1.1437276279903796
   },
-  "B_tolerated_occupancy": {
+  "B_occupancy_threshold": {
    "chi2": 147.25275650558163,
    "k": 31,
    "n": 47,

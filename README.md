@@ -16,6 +16,7 @@ for each disaster, we fit the model to the others and predict the population of 
   - `output/` holds the results and figures.
   - `tests/` has the model tests.
   - `browser/` has the hazard-map calculation, which has to run in a web browser.
+- `cities-paper-figures/` has the figures as they appear in the paper (PDF).
 - `prototype/` is the original summer-school model. We keep it for reference, but the analysis no longer uses it.
 
 ## Running it

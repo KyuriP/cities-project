@@ -25,7 +25,7 @@ vm = pd.read_csv(OUT / "validation_metros.csv", dtype={"code": str})
 vm = vm[vm.code != NOLA]
 G = lambda a: a.plot([-1e9, 1e9], [-1e9, 1e9], color="0.6", lw=0.5, zorder=0)  # 1:1 line
 
-# ---------------- Fig. 3: calibration and validation
+# ---------------- Katrina calibration and checks (fig_calibration)
 fig, ax = plt.subplots(2, 3, figsize=(fs.W, 4.5))
 ax = ax.ravel()
 t = U["t"]
@@ -142,7 +142,7 @@ fs.letters(ax, dx=-0.24, dy=1.02)
 fig.savefig(OUT / "fig_calibration.png")
 fig.savefig(OUT / "fig_calibration.pdf")
 
-# ---------------- Fig. 4: what determines severity
+# ---------------- what makes a disaster worse (fig_simulations)
 S = json.load(open(OUT / "simulations.json"))
 sm = pd.read_csv(OUT / "simulations_metros.csv", dtype={"code": str})
 fig, ax = plt.subplots(1, 3, figsize=(fs.W, 2.3))
@@ -187,7 +187,7 @@ fs.letters(ax, dx=-0.2)
 fig.savefig(OUT / "fig_simulations.png")
 fig.savefig(OUT / "fig_simulations.pdf")
 
-# ---------------- Fig. 5: Camp Fire
+# ---------------- Camp Fire with the Katrina rates (fig_campfire)
 CF = json.load(open(OUT / "campfire.json"))
 ct = np.load(OUT / "campfire_traj.npz")
 fig, ax = plt.subplots(1, 2, figsize=(fs.W * 0.72, 2.3))
@@ -241,7 +241,7 @@ fig.savefig(OUT / "fig_campfire.png")
 fig.savefig(OUT / "fig_campfire.pdf")
 print("figures written")
 
-# ---------------- Fig. 6: ten disasters, small multiples
+# ---------------- ten counties, one panel each (fig_events)
 EVR = json.load(open(OUT / "events.json"))
 ET = np.load(OUT / "events_traj.npz")
 evs = sorted(EVR["events"], key=lambda e: -e["shock"])
@@ -271,7 +271,7 @@ fig.tight_layout(w_pad=0.8, h_pad=1.0)
 fig.savefig(OUT / "fig_events.png")
 fig.savefig(OUT / "fig_events.pdf")
 
-# ---------------- Fig. 7: what differs between disasters
+# ---------------- what differs between counties (fig_panel)
 fig, ax = plt.subplots(1, 3, figsize=(fs.W, 2.3))
 d = pd.DataFrame(
     [

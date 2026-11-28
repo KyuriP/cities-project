@@ -1,7 +1,11 @@
-"""Correctness tests for empirical/model.py.  Run from empirical/:  python3 -m pytest -q tests
-They check properties any correct implementation must have, independent of the calibrated values."""
+"""Tests for the model code. Run from empirical/ with:  python3 -m pytest -q tests
 
-import json, sys
+They check things that must hold whatever the fitted values are: people are conserved, no disaster means no
+change, nothing goes negative, and so on.
+"""
+
+import json
+import sys
 from pathlib import Path
 import numpy as np
 import pytest
@@ -105,7 +109,7 @@ def test_solver_converged():
 
 @pytest.mark.parametrize("S_s", [1.0, 4.0, 16.0])
 def test_connectivity_limited_regime(S_s):
-    """Analytic limit: fast host absorption, slow growth, no rebuilding -> crowding loss ~ r * delta / S_s."""
+    """Analytic limit: hosts build fast, slow growth, no rebuilding -> crowding loss ~ r * delta / S_s."""
     r, delta = 3e-3, 0.3
     W = NET.W(S_s, 1.0, 0.0)
     u = unpack(

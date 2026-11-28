@@ -91,7 +91,7 @@ for scen in ["uniform", "intensity"]:
         highest=d.nlargest(5, "hosts")[["name", "hosts", "total"]].values.tolist(),
     )
 
-# sweeps for New Orleans (report Fig. 3 analogue): shock size and host capacity response
+# New Orleans only: vary shock size and host building speed (as in the summer-school report)
 s = net.s
 sweeps = {"delta": [], "rho_h": []}
 for f in np.linspace(0.1, 1.6, 9):  # scale the initial capacity loss
