@@ -64,4 +64,29 @@ for k, v in res.items():
         f"  A-H {100*b['diff_A']['median_paired']:.1f} [{100*b['diff_A']['ci95'][0]:.1f},{100*b['diff_A']['ci95'][1]:.1f}] wilcox {b['diff_A']['wilcoxon_p']:.3f}"
         f"  none-H {100*b['diff_none']['median_paired']:.1f} wilcox {b['diff_none']['wilcoxon_p']:.3f}"
     )
+def fixed_vs_capacity(rows, B=10000):
+    """Gain of the phi* = 1 model over capacity tracking, with its own bootstrap so the numbers above stay the same."""
+    g = sorted(set(r["g"] for r in rows))
+    by = {k: [r for r in rows if r["g"] == k] for k in g}
+    gain = np.array([r["rmse"]["K"] - r["rmse"]["A"] for r in rows])
+    rng_a = np.random.default_rng(20261118)
+    draws = []
+    for _ in range(B):
+        s = [r for k in rng_a.choice(g, len(g)) for r in by[k]]
+        draws.append(np.median([r["rmse"]["K"] - r["rmse"]["A"] for r in s]))
+    return dict(
+        median_paired=float(np.median(gain)),
+        ci95=[float(v) for v in np.percentile(draws, [2.5, 97.5])],
+        wins=int(np.sum(gain > 0)),
+        wilcoxon_p=float(wilcoxon(gain).pvalue),
+    )
+
+
+res["main"]["A_vs_K"] = fixed_vs_capacity(json.load(open(OUT / "holdout.json"))["rows"])
+a_k = res["main"]["A_vs_K"]
+print(
+    f"phi*=1 vs capacity tracking: {100*a_k['median_paired']:.1f} [{100*a_k['ci95'][0]:.1f},{100*a_k['ci95'][1]:.1f}]"
+    f"  wins {a_k['wins']}  wilcox {a_k['wilcoxon_p']:.3f}"
+)
+
 json.dump(res, open(OUT / "holdout_uncertainty.json", "w"), indent=1)
