@@ -193,6 +193,205 @@ def plot_network_snapshots(p):
     print("saved network_snapshots.png")
 
 
+def deaths_by_city(p, n=2000):
+    """Crowding deaths per city: integral of the negative logistic excursion
+    (city over capacity) after the shock. Same accounting as the 2-city model."""
+    t, Y = simulate(p, n=n)
+    N, K = split(Y)
+    post = t >= p["t_s"]
+    G = p["r"][:, None] * N * (1 - N / K)
+    return -np.trapezoid(np.clip(G[:, post], None, 0), t[post], axis=1)
+
+
+def shock_distances():
+    """Graph distance (gravity-edge length) from the shocked city to each city."""
+    base = default_params()
+    si = NAMES.index(base["shock_city"])
+    pos = np.array([CITIES[c]["pos"] for c in NAMES])
+    return np.linalg.norm(pos - pos[si], axis=1)
+
+
+def transit_mortality_experiment():
+    """Line topology  New Orleans -> Baton Rouge -> Houston: sweep the migration
+    coupling along the only escape route and watch where people die.
+
+    Non-obvious result: the network TOTAL falls monotonically (faster evacuation
+    helps), but the bystander relay (Baton Rouge) peaks at INTERMEDIATE coupling,
+    and mortality migrates downstream onto the sink (Houston) as the route
+    strengthens. Connectivity relocates death rather than only removing it.
+    """
+    iN, iB, iH = (NAMES.index(c) for c in ("New Orleans", "Baton Rouge", "Houston"))
+
+    def line_params(scale):
+        p = default_params()
+        W = np.zeros((N_CITIES, N_CITIES))
+        W[iN, iB] = W[iB, iN] = scale     # New Orleans <-> Baton Rouge (only exit)
+        W[iB, iH] = W[iH, iB] = scale     # Baton Rouge <-> Houston (the big sink)
+        p["W"] = W
+        u = np.zeros(N_CITIES); u[iH] = 4.0   # only Houston builds
+        p["u"] = u
+        return p
+
+    scales = np.geomspace(0.02, 5.0, 40)
+    D = np.array([deaths_by_city(line_params(s)) for s in scales])
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.plot(scales, D.sum(1), "k--", lw=2, label="network total")
+    ax.plot(scales, D[:, iN], color="C0", label="New Orleans (shocked source)")
+    ax.plot(scales, D[:, iB], color="C3", lw=2.5, label="Baton Rouge (relay bystander)")
+    ax.plot(scales, D[:, iH], color="C2", label="Houston (sink hub)")
+    ax.set_xscale("log")
+    ax.set_xlabel("migration coupling along escape route")
+    ax.set_ylabel("crowding deaths")
+    ax.set_title("Connectivity relocates death: relay peaks at intermediate coupling")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG_DIR, "network_transit_mortality.png"), dpi=130)
+    print("saved network_transit_mortality.png")
+
+
+def _gini(x):
+    """Inequality of the final population distribution (0 = equal)."""
+    x = np.sort(np.asarray(x, float)); n = len(x)
+    return (2 * np.arange(1, n + 1) - n - 1).dot(x) / (n * x.sum())
+
+
+def build_allocation_experiment(U_total=18.0, expand=1.6):
+    """Idea 1: does building capacity in proportion to a city's ORIGINAL size
+    (big metros rebuild more easily) change the outcome vs. spreading the same
+    total build effort uniformly?
+
+    Both schemes get the SAME total build rate U_total (shared among all cities
+    except the shocked one); only the allocation differs. Ceilings scale with
+    baseline size in both. We compare network deaths and where people end up.
+    """
+    base = default_params()
+    si = NAMES.index(base["shock_city"])
+    others = [i for i in range(N_CITIES) if i != si]
+    K0 = base["K0"]
+
+    def make(scheme):
+        p = default_params()
+        p["K_max"] = expand * K0
+        u = np.zeros(N_CITIES)
+        if scheme == "uniform":
+            u[others] = U_total / len(others)
+        else:  # proportional to original size
+            w = K0[others] / K0[others].sum()
+            u[others] = U_total * w
+        p["u"] = u
+        return p
+
+    schemes = {"uniform": make("uniform"), "size-proportional": make("size")}
+    results = {name: (deaths_by_city(p), simulate(p)) for name, p in schemes.items()}
+
+    fig, ax = plt.subplots(1, 2, figsize=(13, 5))
+    width = 0.38
+    xs = np.arange(N_CITIES)
+    for k, (name, p) in enumerate(schemes.items()):
+        d, (t, Y) = results[name]
+        N, _ = split(Y)
+        ax[0].bar(xs + (k - 0.5) * width, N[:, -1], width, label=name)
+    ax[0].set_xticks(xs); ax[0].set_xticklabels(NAMES, rotation=30, ha="right", fontsize=8)
+    ax[0].set_ylabel("final population $N$")
+    ax[0].set_title("Where people end up")
+    ax[0].legend()
+
+    names = list(schemes)
+    tot_deaths = [results[n][0].sum() for n in names]
+    ginis = [_gini(split(results[n][1][1])[0][:, -1]) for n in names]
+    ax[1].bar(names, tot_deaths, color=["C0", "C1"])
+    ax[1].set_ylabel("total network crowding deaths")
+    ax[1].set_title("Efficiency vs equity")
+    for i, (dth, g) in enumerate(zip(tot_deaths, ginis)):
+        ax[1].annotate(f"deaths={dth:.2f}\nGini={g:.3f}", (i, dth),
+                       ha="center", va="bottom", fontsize=9)
+    ax[1].margins(y=0.2)
+
+    fig.suptitle(f"Build capacity uniformly vs. proportional to size "
+                 f"(same total effort U={U_total:g})")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG_DIR, "network_build_allocation.png"), dpi=130)
+    print("saved network_build_allocation.png")
+    for n, dth, g in zip(names, tot_deaths, ginis):
+        print(f"  {n:18s} deaths={dth:6.3f}  final-pop Gini={g:.3f}")
+
+
+def optimal_allocation_experiment(U_total=18.0, expand=1.6):
+    """Option 1 refinement: distribute a fixed total build effort across the
+    non-shocked cities to MINIMIZE total network deaths, and compare against the
+    uniform and size-proportional heuristics. Tests whether the optimal effort
+    tracks distance-from-shock (build near the disaster) rather than city size.
+    """
+    from scipy.optimize import minimize
+
+    base = default_params()
+    si = NAMES.index(base["shock_city"])
+    others = np.array([i for i in range(N_CITIES) if i != si])
+    K0 = base["K0"]
+    dist = shock_distances()
+
+    def params_from_alloc(u_others):
+        p = default_params()
+        p["K_max"] = expand * K0
+        u = np.zeros(N_CITIES); u[others] = u_others
+        p["u"] = u
+        return p
+
+    def total_deaths(u_others):
+        return deaths_by_city(params_from_alloc(np.clip(u_others, 0, None)), n=700).sum()
+
+    # heuristic allocations for comparison
+    alloc = {}
+    alloc["uniform"] = np.full(len(others), U_total / len(others))
+    alloc["size-proportional"] = U_total * K0[others] / K0[others].sum()
+
+    # optimize on the simplex sum(u)=U_total, u>=0
+    cons = {"type": "eq", "fun": lambda x: x.sum() - U_total}
+    bnds = [(0, U_total)] * len(others)
+    res = minimize(total_deaths, alloc["uniform"], method="SLSQP",
+                   bounds=bnds, constraints=cons,
+                   options={"ftol": 1e-6, "maxiter": 120})
+    alloc["optimal"] = np.clip(res.x, 0, None)
+
+    deaths = {k: deaths_by_city(params_from_alloc(v)).sum() for k, v in alloc.items()}
+
+    # ---- figure ----
+    fig, ax = plt.subplots(1, 3, figsize=(16, 4.8))
+    width = 0.26
+    xs = np.arange(len(others))
+    for k, name in enumerate(alloc):
+        ax[0].bar(xs + (k - 1) * width, alloc[name], width, label=name)
+    ax[0].set_xticks(xs)
+    ax[0].set_xticklabels([NAMES[i] for i in others], rotation=30, ha="right", fontsize=8)
+    ax[0].set_ylabel("build effort $u_i$"); ax[0].set_title("Allocation by city")
+    ax[0].legend()
+
+    ax[1].bar(list(deaths), list(deaths.values()), color=["C0", "C1", "C2"])
+    ax[1].set_ylabel("total network crowding deaths"); ax[1].set_title("Deaths by scheme")
+    for i, v in enumerate(deaths.values()):
+        ax[1].annotate(f"{v:.2f}", (i, v), ha="center", va="bottom", fontsize=9)
+    ax[1].margins(y=0.2)
+
+    # what predicts the optimal effort: distance-from-shock vs size?
+    ax[2].scatter(dist[others], alloc["optimal"], c="C2", s=80)
+    for i, idx in enumerate(others):
+        ax[2].annotate(NAMES[idx], (dist[idx], alloc["optimal"][i]), fontsize=7,
+                       ha="left", va="bottom")
+    ax[2].set_xlabel("distance from shocked city")
+    ax[2].set_ylabel("optimal build effort $u_i^\\star$")
+    ax[2].set_title("Optimal effort vs distance (not size)")
+
+    fig.suptitle(f"Optimal build allocation after a shock at {base['shock_city']} "
+                 f"(total effort U={U_total:g})")
+    fig.tight_layout()
+    fig.savefig(os.path.join(FIG_DIR, "network_optimal_allocation.png"), dpi=130)
+    print("saved network_optimal_allocation.png")
+    for name in alloc:
+        a = {NAMES[others[j]]: round(alloc[name][j], 2) for j in range(len(others))}
+        print(f"  {name:18s} deaths={deaths[name]:6.3f}  {a}")
+
+
 def report(p):
     t, Y = simulate(p)
     N, K = split(Y)
@@ -210,6 +409,9 @@ def main():
     p = default_params()
     plot_timeseries(p)
     plot_network_snapshots(p)
+    transit_mortality_experiment()
+    build_allocation_experiment()
+    optimal_allocation_experiment()
     report(p)
 
 
